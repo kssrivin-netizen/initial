@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Hangman — Cricketers Edition</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Courier+Prime:wght@400;700&family=Oswald:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#090f0a;--s1:#0d1710;--s2:#122016;
+  --bdr:#1a3020;--bdrL:#25452c;
+  --gold:#c8a44e;--goldA:rgba(200,164,78,.18);
+  --red:#be3c2c;--redA:rgba(190,60,44,.14);
+  --grn:#2a9b4c;--grnA:rgba(42,155,76,.14);
+  --txt:#e5d5b5;--muted:#6b8a5c;
+  --body:#c5b498;--gall:#1e4226;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{height:100%}
+body{
+  font-family:'Courier Prime',monospace;
+  background:var(--bg);color:var(--txt);
+  min-height:100vh;padding:14px 12px 48px;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 8% 30%,rgba(42,155,76,.07) 0%,transparent 62%),
+    radial-gradient(ellipse 65% 80% at 92% 75%,rgba(200,164,78,.045) 0%,transparent 65%);
+}
+.wrap{max-width:880px;margin:0 auto}
+
+/* ── HEADER ─────────────────────────────────────── */
+.hdr{text-align:center;padding:18px 0 14px;border-bottom:1px solid var(--bdr);margin-bottom:26px}
+.logo{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(2.2rem,7vw,4rem);
+  letter-spacing:.2em;color:var(--gold);line-height:1;
+  text-shadow:0 0 60px rgba(200,164,78,.22),0 2px 0 rgba(0,0,0,.6);
+  animation:flicker 8s ease-in-out infinite;
+}
+@keyframes flicker{0%,85%,100%{opacity:1}88%{opacity:.8}91%{opacity:1}95%{opacity:.88}}
+.logo-sub{
+  font-family:'Oswald',sans-serif;font-size:.63rem;
+  letter-spacing:.55em;color:var(--muted);text-transform:uppercase;margin-top:5px;
+}
+
+/* ── SCREENS ──────────────────────────────────── */
+.scr{display:none}
+.scr.on{display:block}
+
+/* ── DIFFICULTY ──────────────────────────────── */
+.diff-caption{
+  font-family:'Oswald',sans-serif;font-size:.68rem;letter-spacing:.52em;
+  color:var(--muted);text-transform:uppercase;text-align:center;margin-bottom:28px;
+}
+.diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:680px;margin:0 auto}
+@media(max-width:560px){.diff-grid{grid-template-columns:1fr;max-width:290px}}
+
+.dtile{
+  background:var(--s1);border:1px solid var(--bdr);border-radius:3px;
+  padding:28px 16px 22px;cursor:pointer;text-align:center;
+  transition:transform .22s,border-color .22s,box-shadow .22s;
+  position:relative;overflow:hidden;
+}
+.dtile::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;
+  height:3px;background:var(--tc);opacity:.8;
+}
+.dtile:hover{transform:translateY(-5px);border-color:var(--tc);box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 0 1px var(--tc)}
+.dtile.noob{--tc:var(--grn)}.dtile.mid{--tc:var(--gold)}.dtile.pro{--tc:var(--red)}
+.dtile-name{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:.1em;color:var(--tc);line-height:1;display:block}
+.dtile-desc{font-size:.7rem;color:var(--muted);margin-top:10px;line-height:1.6}
+.dtile-cnt{
+  display:inline-block;margin-top:14px;
+  font-family:'Oswald',sans-serif;font-size:.58rem;letter-spacing:.32em;
+  color:var(--tc);opacity:.72;text-transform:uppercase;
+  border:1px solid currentColor;padding:2px 10px;border-radius:2px;
+}
+
+/* ── GAME TOPBAR ─────────────────────────────── */
+.g-topbar{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--bdr);
+}
+.lvlbadge{
+  font-family:'Oswald',sans-serif;font-size:.62rem;
+  letter-spacing:.35em;text-transform:uppercase;padding:4px 14px;border-radius:2px;
+}
+.lvlbadge.noob{border:1px solid var(--grn);color:var(--grn);background:var(--grnA)}
+.lvlbadge.mid{border:1px solid var(--gold);color:var(--gold);background:var(--goldA)}
+.lvlbadge.pro{border:1px solid var(--red);color:var(--red);background:var(--redA)}
+
+.lives-row{display:flex;align-items:center;gap:10px}
+.lives-lbl{font-family:'Oswald',sans-serif;font-size:.6rem;letter-spacing:.28em;color:var(--muted);text-transform:uppercase}
+.pips{display:flex;gap:5px}
+.pip{
+  width:9px;height:9px;border-radius:50%;
+  background:var(--grn);box-shadow:0 0 4px rgba(42,155,76,.5);
+  transition:all .35s ease;
+}
+.pip.dead{background:var(--red);box-shadow:0 0 6px rgba(190,60,44,.6)}
+
+/* ── GAME GRID ────────────────────────────────── */
+.g-grid{display:grid;grid-template-columns:255px 1fr;gap:18px;align-items:start}
+@media(max-width:650px){.g-grid{grid-template-columns:1fr}}
+
+/* ── GALLOWS PANEL ───────────────────────────── */
+.gp{background:var(--s1);border:1px solid var(--bdr);border-radius:3px;padding:14px}
+.svg-wrap{display:flex;justify-content:center}
+.hsvg{width:100%;max-width:210px}
+
+.gline{stroke:var(--gall);stroke-linecap:round}
+.bseg{stroke:var(--body);stroke-linecap:round;fill:none;opacity:0;
+  stroke-dasharray:var(--dl,999);stroke-dashoffset:var(--dl,999)}
+
+/* ── WRONG GUESSES (below svg) ───────────────── */
+.wg-panel{margin-top:13px;padding-top:11px;border-top:1px solid var(--bdr)}
+.mlabel{font-family:'Oswald',sans-serif;font-size:.58rem;letter-spacing:.38em;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
+.wg-row{display:flex;flex-wrap:wrap;gap:5px;min-height:28px}
+.wchip{
+  font-family:'Bebas Neue',sans-serif;font-size:1rem;
+  width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(190,60,44,.5);color:var(--red);background:rgba(190,60,44,.07);
+  border-radius:2px;animation:chipIn .3s ease;
+}
+@keyframes chipIn{0%{transform:scale(1.45);opacity:0}100%{transform:scale(1);opacity:1}}
+
+/* ── RIGHT COLUMN ────────────────────────────── */
+.rcol{display:flex;flex-direction:column;gap:14px}
+
+/* Word panel */
+.wp{background:var(--s1);border:1px solid var(--bdr);border-radius:3px;padding:18px}
+.wp-lbl{font-family:'Oswald',sans-serif;font-size:.6rem;letter-spacing:.42em;color:var(--muted);text-transform:uppercase;margin-bottom:15px}
+.wdisp{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:flex-end}
+.wgrp{display:flex;gap:7px}
+.lslot{display:flex;flex-direction:column;align-items:center;width:20px}
+.lchar{
+  font-family:'Bebas Neue',sans-serif;font-size:1.65rem;
+  line-height:1;height:1.65rem;color:var(--gold);
+  display:flex;align-items:center;justify-content:center;
+}
+.lchar.pop{animation:lPop .4s ease forwards}
+@keyframes lPop{
+  0%{transform:translateY(-10px) scale(.7);opacity:0;color:var(--grn)}
+  65%{transform:translateY(2px) scale(1.1);opacity:1}
+  100%{transform:translateY(0) scale(1);opacity:1;color:var(--gold)}
+}
+.lchar.reveal-red{color:var(--red)!important}
+.lline{height:2px;width:100%;background:var(--bdrL);margin-top:3px;transition:background .3s}
+.lslot.filled .lline{background:var(--gold)}
+
+/* Keyboard */
+.kp{background:var(--s1);border:1px solid var(--bdr);border-radius:3px;padding:14px}
+.kbd{display:flex;flex-direction:column;gap:5px}
+.krow{display:flex;gap:4px;justify-content:center}
+.kkey{
+  font-family:'Oswald',sans-serif;font-weight:600;font-size:.72rem;
+  letter-spacing:.03em;text-transform:uppercase;
+  width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  background:var(--s2);border:1px solid var(--bdrL);border-radius:3px;
+  cursor:pointer;color:var(--txt);transition:all .14s ease;user-select:none;
+}
+.kkey:hover:not(.used){
+  background:rgba(200,164,78,.1);border-color:rgba(200,164,78,.5);
+  color:var(--gold);transform:translateY(-1px);
+}
+.kkey.hit{background:var(--grnA);border-color:rgba(42,155,76,.6);color:var(--grn);cursor:default}
+.kkey.miss{background:rgba(190,60,44,.06);border-color:rgba(190,60,44,.3);color:rgba(190,60,44,.45);cursor:default}
+@media(max-width:400px){.kkey{width:27px;height:27px;font-size:.65rem}}
+
+/* ── SHAKE ──────────────────────────────────── */
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-8px)}40%{transform:translateX(8px)}
+  60%{transform:translateX(-5px)}80%{transform:translateX(5px)}
+}
+.shake{animation:shake .42s ease}
+
+/* ── OVERLAY ─────────────────────────────────── */
+.ov{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.86);z-index:200;
+  align-items:center;justify-content:center;
+  backdrop-filter:blur(5px);
+}
+.ov.open{display:flex;animation:fadeIn .28s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{
+  background:var(--s1);border:1px solid var(--bdrL);
+  border-radius:4px;padding:44px 36px 34px;text-align:center;
+  max-width:380px;width:90%;animation:slideUp .28s ease;
+}
+@keyframes slideUp{from{transform:translateY(18px) scale(.97);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+.m-result{font-family:'Bebas Neue',sans-serif;font-size:3.8rem;letter-spacing:.16em;line-height:1;margin-bottom:8px}
+.m-result.win{color:var(--grn);text-shadow:0 0 50px rgba(42,155,76,.35)}
+.m-result.out{color:var(--red);text-shadow:0 0 50px rgba(190,60,44,.35)}
+.m-cap{font-family:'Oswald',sans-serif;font-size:.62rem;letter-spacing:.38em;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.m-player{font-family:'Bebas Neue',sans-serif;font-size:1.75rem;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:28px;line-height:1.15}
+.m-btns{display:flex;gap:10px;justify-content:center}
+.mbtn{
+  font-family:'Oswald',sans-serif;font-size:.68rem;letter-spacing:.3em;
+  text-transform:uppercase;padding:10px 22px;
+  border:1px solid currentColor;background:transparent;border-radius:2px;cursor:pointer;transition:background .2s;
+}
+.mbtn-gold{color:var(--gold)}.mbtn-gold:hover{background:var(--goldA)}
+.mbtn-muted{color:var(--muted)}.mbtn-muted:hover{background:rgba(255,255,255,.04)}
+
+/* ── SCORE STRIP ─────────────────────────────── */
+.score-strip{
+  display:flex;justify-content:center;gap:32px;
+  margin-bottom:24px;padding:10px 0;border:1px solid var(--bdr);
+  border-radius:3px;background:var(--s1);
+}
+.score-item{text-align:center}
+.score-val{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:.1em;line-height:1}
+.score-lbl{font-family:'Oswald',sans-serif;font-size:.55rem;letter-spacing:.32em;color:var(--muted);text-transform:uppercase;margin-top:2px}
+.score-val.w{color:var(--grn)}.score-val.l{color:var(--red)}.score-val.t{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hdr">
+    <div class="logo">HANGMAN</div>
+    <div class="logo-sub">Cricketers Edition &nbsp;·&nbsp; by Srivin</div>
+  </header>
+
+  <!-- ── DIFFICULTY SCREEN ──────────────────────────────── -->
+  <div class="scr on" id="diffScr">
+    <div class="diff-caption">Select Your Difficulty</div>
+    <div class="diff-grid">
+      <div class="dtile noob" onclick="startGame('noob')">
+        <span class="dtile-name">NOOB</span>
+        <div class="dtile-desc">Current stars &amp;<br>fan favourites</div>
+        <span class="dtile-cnt">27 Players</span>
+      </div>
+      <div class="dtile mid" onclick="startGame('mid')">
+        <span class="dtile-name">MID</span>
+        <div class="dtile-desc">Seasoned pros &amp;<br>veterans</div>
+        <span class="dtile-cnt">25 Players</span>
+      </div>
+      <div class="dtile pro" onclick="startGame('pro')">
+        <span class="dtile-name">PRO</span>
+        <div class="dtile-desc">Legends &amp;<br>deep cuts only</div>
+        <span class="dtile-cnt">26 Players</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GAME SCREEN ────────────────────────────────────── -->
+  <div class="scr" id="gameScr">
+
+    <!-- Score strip -->
+    <div class="score-strip">
+      <div class="score-item"><div class="score-val w" id="sW">0</div><div class="score-lbl">Wins</div></div>
+      <div class="score-item"><div class="score-val t" id="sT">0</div><div class="score-lbl">Total</div></div>
+      <div class="score-item"><div class="score-val l" id="sL">0</div><div class="score-lbl">Losses</div></div>
+    </div>
+
+    <div class="g-topbar">
+      <span class="lvlbadge" id="lvlBadge">NOOB</span>
+      <div class="lives-row">
+        <span class="lives-lbl">Lives</span>
+        <div class="pips" id="pips"></div>
+      </div>
+    </div>
+
+    <div class="g-grid">
+
+      <!-- Gallows -->
+      <div class="gp" id="gp">
+        <div class="svg-wrap">
+          <svg class="hsvg" viewBox="0 0 215 255" xmlns="http://www.w3.org/2000/svg">
+            <!-- Gallows structure -->
+            <line class="gline" x1="8"  y1="246" x2="207" y2="246" stroke-width="3.5"/>
+            <line class="gline" x1="50" y1="246" x2="50"  y2="14"  stroke-width="4"/>
+            <line class="gline" x1="50" y1="14"  x2="148" y2="14"  stroke-width="4"/>
+            <line class="gline" x1="148" y1="14" x2="148" y2="47"  stroke-width="2.8"/>
+            <line class="gline" x1="50" y1="44"  x2="86"  y2="14"  stroke-width="2"  opacity=".4"/>
+
+            <!-- Body parts – drawn on each wrong guess -->
+            <!-- Head  (circle r=21 → C≈132) -->
+            <circle id="bh"  class="bseg" style="--dl:132" cx="148" cy="68" r="21" stroke-width="3"/>
+            <!-- Body  (height 75) -->
+            <line   id="bb"  class="bseg" style="--dl:75"  x1="148" y1="89"  x2="148" y2="164" stroke-width="3"/>
+            <!-- Left arm  (√36²+34²≈50) -->
+            <line   id="bla" class="bseg" style="--dl:50"  x1="148" y1="113" x2="113" y2="147" stroke-width="3"/>
+            <!-- Right arm -->
+            <line   id="bra" class="bseg" style="--dl:50"  x1="148" y1="113" x2="183" y2="147" stroke-width="3"/>
+            <!-- Left leg  (√36²+44²≈57) -->
+            <line   id="bll" class="bseg" style="--dl:57"  x1="148" y1="164" x2="113" y2="208" stroke-width="3"/>
+            <!-- Right leg -->
+            <line   id="brl" class="bseg" style="--dl:57"  x1="148" y1="164" x2="183" y2="208" stroke-width="3"/>
+          </svg>
+        </div>
+
+        <div class="wg-panel">
+          <div class="mlabel">Wrong Guesses</div>
+          <div class="wg-row" id="wgRow"></div>
+        </div>
+      </div>
+
+      <!-- Right column -->
+      <div class="rcol">
+        <div class="wp">
+          <div class="wp-lbl">Guess The Cricketer</div>
+          <div class="wdisp" id="wDisp"></div>
+        </div>
+        <div class="kp">
+          <div class="mlabel" style="margin-bottom:10px">Select A Letter</div>
+          <div class="kbd" id="kbd"></div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /gameScr -->
+
+</div><!-- /wrap -->
+
+<!-- Overlay -->
+<div class="ov" id="ov">
+  <div class="modal">
+    <div class="m-result" id="mRes"></div>
+    <div class="m-cap">The player was</div>
+    <div class="m-player" id="mPlyr"></div>
+    <div class="m-btns">
+      <button class="mbtn mbtn-gold"  id="btnAgain">Play Again</button>
+      <button class="mbtn mbtn-muted" onclick="goHome()">Change Level</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── Data ──────────────────────────────────────────────── */
+const POOL={
+  noob:["virat kohli","pat cummins","jasprit bumrah","sachin tendulkar","rohit sharma","ms dhoni","hardik pandya","vaibhav sooryavanshi","mitchell starc","kl rahul","abhishek sharma","tim david","rishabh pant","mohammad siraj","shubman gill","dale steyn","yuvraj singh","rahul dravid","ravindra jadeja","ravichandran ashwin","david warner","steve smith","joe root","ab de villiers","james anderson","babar azam","shaheen afridi"],
+  mid:["eoin morgan","ross taylor","murali vijay","mark wood","adil rashid","shane watson","glenn mcgrath","naseem shah","cooper connolly","adam zampa","amit mishra","washington sundar","michael clarke","andrew symonds","alex hales","jason roy","hashim amla","vernon philander","imran tahir","vinod kambli","sunil gavaskar","kumar sangakkara","tamim iqbal","mehidy hasan","james faulkner"],
+  pro:["shinarine chanderpaul","jason gillespie","ravi rampaul","dinesh chandimal","paul valthaty","manpreet gony","chaminda vaas","andy roberts","bishan singh bedi","abhinav mukund","jean paul duminy","javed miandad","desmond haynes","gordon greenidge","bj watling","jeetan patel","david boon","will pucovski","nathan mccullum","xavier doherty","kevin o brien","richard hardlee","hansie cronje","adam voges","syed kirmani","venkatapathy raju"]
+};
+
+/* id + dash length (stroke path length) */
+const SEGS=[
+  {id:'bh',  dl:132},  // head
+  {id:'bb',  dl:75},   // body
+  {id:'bla', dl:50},   // left arm
+  {id:'bra', dl:50},   // right arm
+  {id:'bll', dl:57},   // left leg
+  {id:'brl', dl:57},   // right leg
+];
+
+const KEY_ROWS=[
+  ['q','w','e','r','t','y','u','i','o','p'],
+  ['a','s','d','f','g','h','j','k','l'],
+  ['z','x','c','v','b','n','m']
+];
+const MAX_WRONG=6;
+
+/* ── State ─────────────────────────────────────────────── */
+let player,difficulty,guessed,wrongCount,over;
+let wins=0,losses=0,total=0;
+
+/* ── Start ─────────────────────────────────────────────── */
+function startGame(diff){
+  difficulty=diff;
+  const pool=POOL[diff];
+  player=pool[Math.floor(Math.random()*pool.length)];
+  guessed=new Set();wrongCount=0;over=false;
+
+  document.getElementById('diffScr').classList.remove('on');
+  document.getElementById('gameScr').classList.add('on');
+
+  const badge=document.getElementById('lvlBadge');
+  badge.textContent=diff.toUpperCase();
+  badge.className='lvlbadge '+diff;
+
+  /* Pips */
+  const pipsEl=document.getElementById('pips');
+  pipsEl.innerHTML='';
+  for(let i=0;i<MAX_WRONG;i++){
+    const p=document.createElement('div');
+    p.className='pip';p.id='pip'+i;
+    pipsEl.appendChild(p);
+  }
+
+  /* Reset SVG segments */
+  SEGS.forEach(({id,dl})=>{
+    const el=document.getElementById(id);
+    el.getAnimations().forEach(a=>a.cancel());
+    el.style.opacity='0';
+    el.style.strokeDasharray=dl;
+    el.style.strokeDashoffset=dl;
+  });
+
+  buildWord();
+  buildKbd();
+  document.getElementById('wgRow').innerHTML='';
+  document.getElementById('ov').classList.remove('open');
+}
+
+/* ── Word display ──────────────────────────────────────── */
+function buildWord(){
+  const disp=document.getElementById('wDisp');
+  disp.innerHTML='';
+  player.split(' ').forEach((word,wi)=>{
+    const grp=document.createElement('div');
+    grp.className='wgrp';
+    [...word].forEach((_,ci)=>{
+      const slot=document.createElement('div');
+      slot.className='lslot';slot.id='sl'+wi+'_'+ci;
+      const ch=document.createElement('div');
+      ch.className='lchar';ch.id='ch'+wi+'_'+ci;
+      const ln=document.createElement('div');
+      ln.className='lline';
+      slot.appendChild(ch);slot.appendChild(ln);
+      grp.appendChild(slot);
+    });
+    disp.appendChild(grp);
+  });
+}
+
+/* ── Keyboard ──────────────────────────────────────────── */
+function buildKbd(){
+  const kbdEl=document.getElementById('kbd');
+  kbdEl.innerHTML='';
+  KEY_ROWS.forEach(row=>{
+    const rowEl=document.createElement('div');
+    rowEl.className='krow';
+    row.forEach(l=>{
+      const k=document.createElement('div');
+      k.className='kkey';k.id='k'+l;
+      k.textContent=l.toUpperCase();
+      k.addEventListener('click',()=>guess(l));
+      rowEl.appendChild(k);
+    });
+    kbdEl.appendChild(rowEl);
+  });
+}
+
+/* ── Guess ─────────────────────────────────────────────── */
+function guess(letter){
+  if(guessed.has(letter)||over)return;
+  guessed.add(letter);
+
+  const kEl=document.getElementById('k'+letter);
+  if(kEl)kEl.classList.add('used');
+
+  let hit=false;
+  player.split(' ').forEach((word,wi)=>{
+    [...word].forEach((ch,ci)=>{
+      if(ch===letter){
+        hit=true;
+        const charEl=document.getElementById('ch'+wi+'_'+ci);
+        charEl.textContent=letter.toUpperCase();
+        charEl.classList.add('pop');
+        document.getElementById('sl'+wi+'_'+ci).classList.add('filled');
+        setTimeout(()=>charEl.classList.remove('pop'),420);
+      }
+    });
+  });
+
+  if(hit){
+    if(kEl)kEl.classList.add('hit');
+    checkWin();
+  } else {
+    if(kEl)kEl.classList.add('miss');
+    wrongCount++;
+    const pip=document.getElementById('pip'+(wrongCount-1));
+    if(pip)pip.classList.add('dead');
+    revealSeg(wrongCount-1);
+
+    const chip=document.createElement('div');
+    chip.className='wchip';chip.textContent=letter.toUpperCase();
+    document.getElementById('wgRow').appendChild(chip);
+
+    const gpEl=document.getElementById('gp');
+    gpEl.classList.remove('shake');void gpEl.offsetWidth;
+    gpEl.classList.add('shake');
+    setTimeout(()=>gpEl.classList.remove('shake'),420);
+
+    if(wrongCount>=MAX_WRONG)setTimeout(showLose,700);
+  }
+}
+
+/* ── Draw body segment ──────────────────────────────────── */
+function revealSeg(index){
+  if(index>=SEGS.length)return;
+  const {id,dl}=SEGS[index];
+  const el=document.getElementById(id);
+  el.style.strokeDasharray=dl;
+  el.style.strokeDashoffset=dl;
+  el.style.opacity='1';
+  el.animate(
+    [{strokeDashoffset:dl,opacity:.35},{strokeDashoffset:0,opacity:1}],
+    {duration:540,easing:'ease-out',fill:'forwards'}
+  );
+}
+
+/* ── Win/Lose ───────────────────────────────────────────── */
+function checkWin(){
+  const letters=new Set([...player.replace(/ /g,'')]);
+  if([...letters].every(l=>guessed.has(l)))setTimeout(showWin,430);
+}
+
+function updateScore(){
+  document.getElementById('sW').textContent=wins;
+  document.getElementById('sL').textContent=losses;
+  document.getElementById('sT').textContent=total;
+}
+
+function showWin(){
+  over=true;wins++;total++;updateScore();
+  document.getElementById('mRes').textContent='YOU WIN!';
+  document.getElementById('mRes').className='m-result win';
+  document.getElementById('mPlyr').textContent=player.toUpperCase();
+  document.getElementById('btnAgain').onclick=()=>startGame(difficulty);
+  document.getElementById('ov').classList.add('open');
+}
+
+function showLose(){
+  over=true;losses++;total++;updateScore();
+  /* Reveal remaining letters in red */
+  player.split(' ').forEach((word,wi)=>{
+    [...word].forEach((ch,ci)=>{
+      const el=document.getElementById('ch'+wi+'_'+ci);
+      if(!el.textContent){el.textContent=ch.toUpperCase();el.classList.add('reveal-red')}
+    });
+  });
+  document.getElementById('mRes').textContent='OUT!';
+  document.getElementById('mRes').className='m-result out';
+  document.getElementById('mPlyr').textContent=player.toUpperCase();
+  document.getElementById('btnAgain').onclick=()=>startGame(difficulty);
+  document.getElementById('ov').classList.add('open');
+}
+
+function goHome(){
+  document.getElementById('gameScr').classList.remove('on');
+  document.getElementById('diffScr').classList.add('on');
+  document.getElementById('ov').classList.remove('open');
+}
+
+/* ── Physical keyboard ──────────────────────────────────── */
+document.addEventListener('keydown',e=>{
+  if(/^[a-zA-Z]$/.test(e.key)&&document.getElementById('gameScr').classList.contains('on'))
+    guess(e.key.toLowerCase());
+});
+</script>
+</body>
+</html>
